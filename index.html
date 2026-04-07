@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Sistema de Ventas de Uniformes - Escuela 8038 Maria Bicecci</title>
+<style>
+  body { font-family: Arial, sans-serif; margin: 20px; background: #f4f4f4; }
+  h1 { color: #2c3e50; }
+  .container { background: white; padding: 20px; border-radius: 8px; max-width: 900px; margin: auto; box-shadow: 0 2px 6px rgba(0,0,0,.1); }
+  label { display: block; margin-top: 10px; font-weight: bold; }
+  input, select { width: 100%; padding: 8px; margin-top: 4px; box-sizing: border-box; }
+  button { margin-top: 15px; padding: 10px 20px; background: #2980b9; color: white; border: none; border-radius: 4px; cursor: pointer; }
+  button:hover { background: #1f6391; }
+  table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+  th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+  th { background: #2980b9; color: white; }
+  .total { font-weight: bold; font-size: 1.2em; margin-top: 10px; }
+  @media print {
+    body * { visibility: hidden; }
+    #recibos, #recibos * { visibility: visible; }
+    #recibos { position: absolute; left: 0; top: 0; width: 100%; }
+    .recibo { page-break-after: always; border: 1px dashed #000; padding: 20px; margin-bottom: 20px; }
+  }
+  .recibo { display: none; }
+  .recibo h2 { text-align: center; margin: 0; }
+  .recibo .campo { margin: 8px 0; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Sistema de Ventas de Uniformes</h1>
+  <h3>Escuela 8038 Maria Bicecci</h3>
+
+  <form id="form">
+    <label>Nombre del alumno</label>
+    <input type="text" id="nombre" required>
+    <label>Apellido del alumno</label>
+    <input type="text" id="apellido" required>
+    <label>Indumentaria</label>
+    <select id="indumentaria" required>
+      <option value="">-- Seleccionar --</option>
+      <option>Bermuda</option>
+      <option>Pollera</option>
+      <option>Buzo</option>
+      <option>Chomba</option>
+    </select>
+    <label>Talle</label>
+    <input type="text" id="talle" required>
+    <label>Importe ($)</label>
+    <input type="number" id="importe" min="0" step="0.01" required>
+    <button type="submit">Registrar Venta</button>
+  </form>
+
+  <h2>Informe de Ventas</h2>
+  <table id="tabla">
+    <thead>
+      <tr><th>Fecha</th><th>Alumno</th><th>Indumentaria</th><th>Talle</th><th>Importe</th><th>Acciones</th></tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  <div class="total">Total recaudado: $<span id="total">0.00</span></div>
+  <button onclick="exportarCSV()">Exportar Informe (CSV)</button>
+  <button onclick="if(confirm('¿Borrar todas las ventas?')){localStorage.removeItem('ventas');cargar();}">Borrar Todo</button>
+</div>
+
+<div id="recibos"></div>
+
+<script>
+function cargar() {
+  const ventas = JSON.parse(localStorage.getItem('ventas') || '[]');
+  const tbody = document.querySelector('#tabla tbody');
+  tbody.innerHTML = '';
+  let total = 0;
+  ventas.forEach((v, i) => {
+    total += parseFloat(v.importe);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${v.fecha}</td><td>${v.nombre} ${v.apellido}</td><td>${v.indumentaria}</td><td>${v.talle}</td><td>$${parseFloat(v.importe).toFixed(2)}</td><td><button onclick="imprimirRecibo(${i})">Recibo</button></td>`;
+    tbody.appendChild(tr);
+  });
+  document.getElementById('total').textContent = total.toFixed(2);
+}
+
+document.getElementById('form').addEventListener('submit', e => {
+  e.preventDefault();
+  const venta = {
+    nombre: nombre.value.trim(),
+    apellido: apellido.value.trim(),
+    indumentaria: indumentaria.value,
+    talle: talle.value.trim(),
+    importe: importe.value,
+    fecha: new Date().toLocaleDateString('es-AR')
+  };
+  const ventas = JSON.parse(localStorage.getItem('ventas') || '[]');
+  ventas.push(venta);
+  localStorage.setItem('ventas', JSON.stringify(ventas));
+  cargar();
+  e.target.reset();
+  imprimirRecibo(ventas.length - 1);
+});
+
+function imprimirRecibo(i) {
+  const ventas = JSON.parse(localStorage.getItem('ventas') || '[]');
+  const v = ventas[i];
+  const recibos = document.getElementById('recibos');
+  recibos.innerHTML = '';
+  ['ORIGINAL', 'DUPLICADO'].forEach(tipo => {
+    const div = document.createElement('div');
+    div.className = 'recibo';
+    div.style.display = 'block';
+    div.innerHTML = `
+      <h2>Escuela 8038 Maria Bicecci</h2>
+      <h3 style="text-align:center">RECIBO - ${tipo}</h3>
+      <div class="campo"><b>Alumno:</b> ${v.nombre} ${v.apellido}</div>
+      <div class="campo"><b>Indumentaria:</b> ${v.indumentaria}</div>
+      <div class="campo"><b>Talle:</b> ${v.talle}</div>
+      <div class="campo"><b>Importe:</b> $${parseFloat(v.importe).toFixed(2)}</div>
+      <div class="campo"><b>Fecha:</b> ${v.fecha}</div>
+      <div style="margin-top:40px">Firma: ______________________</div>
+    `;
+    recibos.appendChild(div);
+  });
+  window.print();
+}
+
+function exportarCSV() {
+  const ventas = JSON.parse(localStorage.getItem('ventas') || '[]');
+  let csv = 'Fecha,Nombre,Apellido,Indumentaria,Talle,Importe\n';
+  ventas.forEach(v => {
+    csv += `${v.fecha},${v.nombre},${v.apellido},${v.indumentaria},${v.talle},${v.importe}\n`;
+  });
+  const blob = new Blob([csv], {type: 'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'informe_ventas.csv';
+  a.click();
+}
+
+cargar();
+</script>
+</body>
+</html>
